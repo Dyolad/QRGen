@@ -16,7 +16,7 @@ const SUPABASE_URL = "https://supabase.co";
 const SUPABASE_KEY = "sb_publishable_BAys6XNmda-GHNX6P2Db8A_YZgRU79o";
 
 const AD_UNIT_ID = __DEV__ ? TestIds.REWARDED : 'ca-app-pub-2667726502093063/4330980798';
-const BANNER_UNIT_ID = __DEV__ ? TestIds.BANNER : 'INSERISCI_QUI_IL_TUO_ID_BANNER_ADMOB';
+const BANNER_UNIT_ID = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2667726502093063/2196391569';
 const REVENUECAT_ANDROID_KEY = "goog_KVTeGhcGHhHsTOyFQQHaiTLlqMp";
 
 const rewarded = RewardedAd.createForAdRequest(AD_UNIT_ID, {
