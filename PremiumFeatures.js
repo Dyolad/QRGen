@@ -1,42 +1,83 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
 import Purchases from 'react-native-purchases';
 
+const findPackage = (offering, planType) => {
+  if (!offering) return null;
+  const pkgs = offering.availablePackages || [];
+
+  if (planType === 'mensile') return offering.monthly || pkgs.find(p => p.identifier.includes('month') && !p.identifier.includes('vip'));
+  if (planType === 'annuale') return offering.annual || pkgs.find(p => p.identifier.includes('annual') && !p.identifier.includes('vip'));
+  if (planType === 'vita') return offering.lifetime || pkgs.find(p => p.identifier.includes('lifetime'));
+  if (planType === 'mensile_vip') return pkgs.find(p => p.identifier.includes('monthly_vip')) || offering.monthly;
+  if (planType === 'annuale_vip') return pkgs.find(p => p.identifier.includes('annual_vip')) || offering.annual;
+  return null;
+};
+
 export const Paywall = ({ hasLifetime, setHasLifetime, setDynamicPlan, setShowPaywall, onWatchAd, filter = 'all', triggerAlert, t }) => {
   const [loading, setLoading] = useState(false);
+  const [offering, setOffering] = useState(null);
 
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const offerings = await Purchases.getOfferings();
+        if (mounted && offerings?.current) {
+          setOffering(offerings.current);
+        }
+      } catch (e) { console.log(e); }
+    })();
+    return () => { mounted = false; };
+  }, []);
+
+  const getPrice = (planType, fallback) => {
+    const pkg = findPackage(offering, planType);
+    return pkg?.product?.priceString || fallback;
+  };
+
+  const isEntitled = (customerInfo) => {
+    const active = customerInfo?.entitlements?.active || {};
+    return Boolean(
+      active['advancedqr_pro'] ||
+      active['lifetime_access'] ||
+      active['dynamic_access'] ||
+      active['pro'] ||
+      Object.keys(active).length > 0
+    );
+  };
   const handlePurchase = async (planType) => {
     setLoading(true);
     try {
-      const offerings = await Purchases.getOfferings();
-      if (offerings && offerings.current && offerings.current.availablePackages.length > 0) {
-        let targetPkg = null;
+      let currentOffering = offering;
+      if (!currentOffering) {
+        const offerings = await Purchases.getOfferings();
+        currentOffering = offerings?.current || null;
+        if (currentOffering) setOffering(currentOffering);
+      }
 
-        if (planType === 'mensile') targetPkg = offerings.current.monthly;
-        if (planType === 'annuale') targetPkg = offerings.current.annual;
-        if (planType === 'vita') targetPkg = offerings.current.lifetime;
-        if (planType === 'mensile_vip') {
-          targetPkg = offerings.current.availablePackages.find(p => p.identifier.includes('monthly_vip')) || offerings.current.monthly;
-        }
-        if (planType === 'annuale_vip') {
-          targetPkg = offerings.current.availablePackages.find(p => p.identifier.includes('annual_vip')) || offerings.current.annual;
-        }
+      if (currentOffering && currentOffering.availablePackages.length > 0) {
+        const targetPkg = findPackage(currentOffering, planType);
 
         if (targetPkg) {
           const { customerInfo } = await Purchases.purchasePackage(targetPkg);
-          
-          if (planType === 'vita' && (customerInfo.entitlements.active['lifetime_access'] || customerInfo.entitlements.active['pro'])) {
-            setHasLifetime(true);
-            setShowPaywall(false);
-            triggerAlert("👑", t.lifeName, "success");
-          } else if (planType.includes('mensile') && (customerInfo.entitlements.active['dynamic_access'] || customerInfo.entitlements.active['pro'])) {
-            setDynamicPlan('mensile');
-            setShowPaywall(false);
-            triggerAlert("✅", t.monthlyName, "success");
-          } else if (planType.includes('annuale') && (customerInfo.entitlements.active['dynamic_access'] || customerInfo.entitlements.active['pro'])) {
-            setDynamicPlan('annuale');
-            setShowPaywall(false);
-            triggerAlert("✅", t.annualName, "success");
+
+          if (isEntitled(customerInfo)) {
+            if (planType === 'vita') {
+              setHasLifetime(true);
+              setShowPaywall(false);
+              triggerAlert("👑", t.lifeName, "success");
+            } else if (planType.includes('mensile')) {
+              setDynamicPlan('mensile');
+              setShowPaywall(false);
+              triggerAlert("✅", t.monthlyName, "success");
+            } else if (planType.includes('annuale')) {
+              setDynamicPlan('annuale');
+              setShowPaywall(false);
+              triggerAlert("✅", t.annualName, "success");
+            }
+          } else {
+            triggerAlert("Info", "Acquisto registrato: riapri l'app tra qualche secondo.", "info");
           }
         } else {
           triggerAlert("Info", "Pacchetto non trovato sullo store.", "error");
@@ -52,6 +93,7 @@ export const Paywall = ({ hasLifetime, setHasLifetime, setDynamicPlan, setShowPa
       setLoading(false);
     }
   };
+
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scroll}>
@@ -71,20 +113,19 @@ export const Paywall = ({ hasLifetime, setHasLifetime, setDynamicPlan, setShowPa
               </View>
               <View style={styles.rowBetween}>
                 <Text style={styles.planName}>{t.vipMonthlyName}</Text>
-                <Text style={styles.priceCyan}>4,99 € <Text style={styles.oldPrice}>9,99 €</Text></Text>
+                <Text style={styles.priceCyan}>{getPrice('mensile_vip', '4,99 €')} <Text style={styles.oldPrice}>{getPrice('mensile', '9,99 €')}</Text></Text>
               </View>
               <Text style={styles.desc}>{t.monthlyDesc1}</Text>
               <Text style={styles.desc}>{t.monthlyDesc2}</Text>
               <Text style={styles.desc}>{t.monthlyDesc3}</Text>
             </TouchableOpacity>
-
             <TouchableOpacity style={[styles.card, styles.cardGold]} disabled={loading} onPress={() => handlePurchase('annuale_vip')}>
               <View style={styles.promoTag}>
                 <Text style={styles.promoTagText}>{t.vipAnnualTag}</Text>
               </View>
               <View style={styles.rowBetween}>
                 <Text style={styles.planName}>{t.vipAnnualName}</Text>
-                <Text style={styles.priceGold}>29,99 € <Text style={styles.oldPrice}>59,99 €</Text></Text>
+                <Text style={styles.priceGold}>{getPrice('annuale_vip', '29,99 €')} <Text style={styles.oldPrice}>{getPrice('annuale', '59,99 €')}</Text></Text>
               </View>
               <Text style={styles.desc}>{t.annualDesc1}</Text>
               <Text style={styles.desc}>{t.annualDesc2}</Text>
@@ -103,7 +144,7 @@ export const Paywall = ({ hasLifetime, setHasLifetime, setDynamicPlan, setShowPa
                 <TouchableOpacity style={styles.card} disabled={loading} onPress={() => handlePurchase('mensile')}>
                   <View style={styles.rowBetween}>
                     <Text style={styles.planName}>{t.monthlyName}</Text>
-                    <Text style={styles.price}>9,99 €</Text>
+                    <Text style={styles.price}>{getPrice('mensile', '9,99 €')}</Text>
                   </View>
                   <Text style={styles.desc}>{t.monthlyDesc1}</Text>
                   <Text style={styles.desc}>{t.monthlyDesc2}</Text>
@@ -116,7 +157,7 @@ export const Paywall = ({ hasLifetime, setHasLifetime, setDynamicPlan, setShowPa
                   </View>
                   <View style={styles.rowBetween}>
                     <Text style={styles.planName}>{t.annualName}</Text>
-                    <Text style={styles.priceGold}>59,99 €</Text>
+                    <Text style={styles.priceGold}>{getPrice('annuale', '59,99 €')}</Text>
                   </View>
                   <Text style={styles.desc}>{t.annualDesc1}</Text>
                   <Text style={styles.desc}>{t.annualDesc2}</Text>
@@ -130,7 +171,7 @@ export const Paywall = ({ hasLifetime, setHasLifetime, setDynamicPlan, setShowPa
                 </View>
                 <View style={styles.rowBetween}>
                   <Text style={styles.planName}>{t.lifeName}</Text>
-                  <Text style={styles.priceCyan}>99,99 €</Text>
+                  <Text style={styles.priceCyan}>{getPrice('vita', '99,99 €')}</Text>
                 </View>
                 <Text style={styles.desc}>{t.lifeDesc1}</Text>
                 <Text style={styles.desc}>{t.lifeDesc2}</Text>
