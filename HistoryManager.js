@@ -78,7 +78,6 @@ export default function HistoryManager({ history, saveHistory, triggerAlert, has
         headers: {
           'Content-Type': 'application/json',
           'apikey': SUPABASE_KEY,
-          'Authorization': `Bearer ${SUPABASE_KEY}`
         },
         body: JSON.stringify({ destination_url: trimmedUrl })
       });
