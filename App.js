@@ -194,8 +194,7 @@ export default function App() {
         const idPart = data.split('id=')[1];
         const response = await fetch(`${SUPABASE_URL}/rest/v1/qr_codes?id=eq.${idPart}&select=destination_url`, {
           headers: {
-            'apikey': SUPABASE_KEY,
-            'Authorization': `Bearer ${SUPABASE_KEY}`
+            'apikey': SUPABASE_KEY
           }
         });
         if (response.ok) {
