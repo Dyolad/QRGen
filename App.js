@@ -52,7 +52,41 @@ export default function App() {
 
   const t = translations[lang] || translations.en;
   const isAnyPro = hasLifetime || dynamicPlan !== 'none';
+
+  const applyCustomerInfo = (customerInfo) => {
+    const active = customerInfo?.entitlements?.active || {};
+    const activeValues = Object.values(active);
+    const purchasedIds = customerInfo?.allPurchasedProductIdentifiers || [];
+
+    const lifetimeActive =
+      Boolean(active['lifetime_access']) ||
+      activeValues.some((e) => (e?.productIdentifier || '').toLowerCase().includes('lifetime')) ||
+      purchasedIds.some((id) => id.toLowerCase().includes('lifetime'));
+
+    setHasLifetime(lifetimeActive);
+
+    const activeDynamic =
+      active['advancedqr_pro'] ||
+      active['dynamic_access'] ||
+      active['pro'] ||
+      activeValues[0];
+
+    if (activeDynamic) {
+      const prodId = (activeDynamic.productIdentifier || '').toLowerCase();
+      if (prodId.includes('annual') || prodId.includes('year')) {
+        setDynamicPlan('annuale');
+      } else if (prodId.includes('month')) {
+        setDynamicPlan('mensile');
+      } else if (!prodId.includes('lifetime')) {
+        setDynamicPlan('mensile');
+      }
+    } else {
+      setDynamicPlan('none');
+    }
+  };
   useEffect(() => {
+    let customerInfoListener = null;
+
     (async () => {
       if (!permission || !permission.granted) {
         await requestPermission();
@@ -76,21 +110,11 @@ export default function App() {
       try {
         if (Platform.OS === 'android' && !REVENUECAT_ANDROID_KEY.includes('INSERISCI_QUI')) {
           Purchases.configure({ apiKey: REVENUECAT_ANDROID_KEY });
+          customerInfoListener = Purchases.addCustomerInfoUpdateListener((info) => {
+            applyCustomerInfo(info);
+          });
           const customerInfo = await Purchases.getCustomerInfo();
-          
-          if (customerInfo.entitlements.active['lifetime_access'] || customerInfo.allPurchasedProductIdentifiers.some(id => id.includes('lifetime'))) {
-            setHasLifetime(true);
-          }
-
-          const activeDynamic = customerInfo.entitlements.active['dynamic_access'] || customerInfo.entitlements.active['pro'];
-          if (activeDynamic) {
-            const prodId = activeDynamic.productIdentifier || '';
-            if (prodId.includes('annual')) {
-              setDynamicPlan('annuale');
-            } else if (prodId.includes('month')) {
-              setDynamicPlan('mensile');
-            }
-          }
+          applyCustomerInfo(customerInfo);
         }
       } catch (e) { console.log(e); }
     })();
@@ -114,8 +138,12 @@ export default function App() {
     return () => {
       unsubscribeLoaded();
       unsubscribeEarned();
+      if (customerInfoListener && typeof customerInfoListener.remove === 'function') {
+        customerInfoListener.remove();
+      }
     };
   }, []);
+
   const changeLanguage = async (newLang) => {
     setLang(newLang);
     setLangModal(false);
@@ -143,7 +171,6 @@ export default function App() {
       }
     } catch (e) { console.log(e); }
   };
-
   const loadHistory = async () => {
     try {
       const stored = await AsyncStorage.getItem('@qr_history');
@@ -205,6 +232,7 @@ export default function App() {
     if (dynamicPlan !== 'none') return `👑 PRO ACTIVE (${dynamicPlan.toUpperCase()})`;
     return '';
   };
+
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
@@ -235,7 +263,6 @@ export default function App() {
           setUpsellingModal={setUpsellingModal} scheduleExpiryNotification={scheduleExpiryNotification} t={t}
         />
       )}
-
       {currentTab === 'scanner' && (
         <View style={styles.scanBox}>
           {permission && permission.granted ? (
