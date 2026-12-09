@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity, ScrollView, Modal, Linking, Share, TextInput } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const SUPABASE_URL = "https://supabase.co";
+const SUPABASE_URL = "https://bgaajjgdyeyfblfxasxb.supabase.co/rest/v1/";
 const SUPABASE_KEY = "sb_publishable_BAys6XNmda-GHNX6P2Db8A_YZgRU79o";
 
 export default function HistoryManager({ history, saveHistory, triggerAlert, hasLifetime, dynamicPlan, openFilteredPaywall, t }) {
