@@ -12,7 +12,7 @@ import QRGenerator from './QRGenerator';
 import HistoryManager from './HistoryManager'; 
 import { translations, getInitialLanguage } from './translations';
 
-const SUPABASE_URL = "https://supabase.co";
+const SUPABASE_URL = "https://bgaajjgdyeyfblfxasxb.supabase.co/rest/v1/";
 const SUPABASE_KEY = "sb_publishable_BAys6XNmda-GHNX6P2Db8A_YZgRU79o";
 
 const AD_UNIT_ID = __DEV__ ? TestIds.REWARDED : 'ca-app-pub-2667726502093063/4330980798';
