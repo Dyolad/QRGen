@@ -160,7 +160,6 @@ export default function QRGenerator({ hasLifetime, dynamicPlan, hasAdReward, set
             headers: {
               'Content-Type': 'application/json',
               'apikey': SUPABASE_KEY,
-              'Authorization': `Bearer ${SUPABASE_KEY}`,
               'Prefer': 'return=representation'
             },
             body: JSON.stringify({
